@@ -19,6 +19,7 @@ import {
   calculateEmployeePayroll,
   formatRupiah,
   normalizeAttendance,
+  normalizeMealCash,
   shiftWeekRange,
   WORK_DAYS,
 } from "@/lib/payroll";
@@ -39,6 +40,7 @@ interface AttendanceTabProps {
     employeeId: string,
     day: DayKey,
     status: DayAttendanceValue,
+    takeMealCash?: boolean,
   ) => Promise<void>;
   onCloseWeek: () => Promise<void>;
   onGoToEmployees: () => void;
@@ -50,6 +52,7 @@ interface DayPickerTarget {
   day: DayKey;
   dayFull: string;
   currentStatus: DayAttendanceValue;
+  currentMealCash: boolean;
 }
 
 export function AttendanceTab({
@@ -79,10 +82,14 @@ export function AttendanceTab({
   const computedRows = useMemo(() => {
     return employees.map((emp) => {
       const attendance = normalizeAttendance(currentWeek.attendance[emp.id]);
-      const calc = calculateEmployeePayroll(emp, attendance, rules);
-      return { employee: emp, attendance, calc };
+      const mealCash = normalizeMealCash(
+        currentWeek.mealCash[emp.id],
+        attendance,
+      );
+      const calc = calculateEmployeePayroll(emp, attendance, rules, mealCash);
+      return { employee: emp, attendance, mealCash, calc };
     });
-  }, [employees, currentWeek.attendance, rules]);
+  }, [employees, currentWeek.attendance, currentWeek.mealCash, rules]);
 
   const summary = useMemo(() => {
     let grandTotal = 0;
@@ -113,11 +120,14 @@ export function AttendanceTab({
     }
   };
 
-  const handleSelectDayStatus = async (status: DayAttendanceValue) => {
+  const handleSelectDayStatus = async (
+    status: DayAttendanceValue,
+    takeMealCash = false,
+  ) => {
     if (!pickerTarget) return;
     const { employeeId, day } = pickerTarget;
     setPickerTarget(null);
-    await onSetDayStatus(employeeId, day, status);
+    await onSetDayStatus(employeeId, day, status, takeMealCash);
   };
 
   return (
@@ -171,19 +181,24 @@ export function AttendanceTab({
       </section>
 
       {/* Petunjuk Tap Cepat */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[11px] text-slate-600">
-        <span className="font-medium">Ketuk hari untuk pilih Hadir / Izin</span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 bg-slate-50 px-1.5 py-0.5 font-bold text-slate-500">
+      <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
+        <div className="text-[11px] font-semibold text-slate-600">
+          Ketuk tombol hari untuk pilih status:
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+          <span className="inline-flex items-center rounded-md border border-dashed border-slate-300 bg-slate-50 px-2 py-0.5 text-slate-500">
             – Belum
           </span>
-          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 font-bold text-emerald-700">
+          <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700">
             H Hadir
           </span>
-          <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 font-bold text-amber-700">
+          <span className="inline-flex items-center rounded-md border border-emerald-300 bg-emerald-100/80 px-2 py-0.5 text-emerald-800">
+            H+ Uang Makan
+          </span>
+          <span className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-700">
             I Izin
           </span>
-          <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-1.5 py-0.5 font-bold text-rose-700">
+          <span className="inline-flex items-center rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-rose-700">
             Sen I = Hangus
           </span>
         </div>
@@ -213,7 +228,7 @@ export function AttendanceTab({
         </div>
       ) : (
         <div className="space-y-3">
-          {computedRows.map(({ employee, attendance, calc }) => {
+          {computedRows.map(({ employee, attendance, mealCash, calc }) => {
             const badgeClass = !calc.hasAnyAttendance
               ? "bg-slate-100 text-slate-500 border-slate-200"
               : calc.isSeninIzin
@@ -278,22 +293,27 @@ export function AttendanceTab({
                 <div className="mt-3.5 grid grid-cols-6 gap-1.5">
                   {WORK_DAYS.map(({ key, short, full }) => {
                     const status = attendance[key];
+                    const isMealCashDay = status === "H" && mealCash[key];
                     const isSeninIzinDay = key === "mon" && status === "I";
                     const buttonStyle =
                       status === ""
                         ? "border-dashed border-slate-300 bg-slate-50 text-slate-400 hover:border-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                        : status === "H"
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100/80"
-                          : isSeninIzinDay
-                            ? "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100/80"
-                            : "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100/80";
+                        : isMealCashDay
+                          ? "border-emerald-400 bg-emerald-100/80 text-emerald-800 hover:bg-emerald-100"
+                          : status === "H"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100/80"
+                            : isSeninIzinDay
+                              ? "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100/80"
+                              : "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100/80";
 
                     const statusText =
                       status === ""
                         ? "Belum dicatat"
-                        : status === "H"
-                          ? "Hadir"
-                          : "Izin";
+                        : isMealCashDay
+                          ? "Hadir + Uang Makan"
+                          : status === "H"
+                            ? "Hadir"
+                            : "Izin";
 
                     return (
                       <button
@@ -306,16 +326,28 @@ export function AttendanceTab({
                             day: key,
                             dayFull: full,
                             currentStatus: status,
+                            currentMealCash: isMealCashDay,
                           })
                         }
                         aria-label={`${employee.name} hari ${full}: ${statusText}. Ketuk untuk pilih status.`}
-                        className={`flex min-h-[54px] flex-col items-center justify-center rounded-xl border py-1.5 transition active:scale-95 ${buttonStyle}`}
+                        className={`flex h-[62px] flex-col items-center justify-between rounded-xl border px-0.5 py-1.5 transition active:scale-95 ${buttonStyle}`}
                       >
-                        <span className="text-[10px] font-semibold opacity-80">
+                        <span className="text-[10px] leading-none font-semibold opacity-80">
                           {short}
                         </span>
-                        <span className="mt-0.5 text-sm font-extrabold">
-                          {status || "–"}
+                        <span className="text-[15px] leading-none font-extrabold">
+                          {isMealCashDay ? "H+" : status || "–"}
+                        </span>
+                        <span className="flex h-[13px] items-center justify-center">
+                          {isMealCashDay ? (
+                            <span className="rounded bg-emerald-600 px-1 py-[1px] text-[8px] leading-none font-bold text-white">
+                              +Rp
+                            </span>
+                          ) : isSeninIzinDay ? (
+                            <span className="text-[8px] leading-none font-bold text-rose-600">
+                              Hangus
+                            </span>
+                          ) : null}
                         </span>
                       </button>
                     );
@@ -370,6 +402,18 @@ export function AttendanceTab({
                             : formatRupiah(calc.bonus)}
                         </strong>
                       </span>
+                      {calc.uangMakan > 0 ? (
+                        <>
+                          <span className="text-slate-300">•</span>
+                          <span>
+                            Makan{" "}
+                            <strong className="font-semibold text-emerald-700">
+                              +{formatRupiah(calc.uangMakan)} (
+                              {calc.totalUangMakanHari}h)
+                            </strong>
+                          </span>
+                        </>
+                      ) : null}
                     </div>
                   )}
                 </div>
@@ -406,7 +450,7 @@ export function AttendanceTab({
             onClick={() => setPickerTarget(null)}
             className="animate-backdrop-in fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"
           />
-          <div className="relative z-10 w-full max-w-[300px] rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xl">
+          <div className="relative z-10 w-full max-w-[316px] rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xl">
             <div className="flex items-center justify-between gap-2 pb-2.5">
               <div className="min-w-0">
                 <div className="truncate text-xs font-extrabold text-slate-900">
@@ -423,36 +467,93 @@ export function AttendanceTab({
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => void handleSelectDayStatus("H")}
-                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-extrabold transition active:scale-95 ${
-                  pickerTarget.currentStatus === "H"
-                    ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
-                    : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                }`}
-              >
-                <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-md text-[11px] font-extrabold ${
-                    pickerTarget.currentStatus === "H"
-                      ? "bg-white/20 text-white"
-                      : "bg-emerald-600 text-white"
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleSelectDayStatus("H", false)}
+                  className={`flex flex-col items-center justify-center rounded-xl border px-2 py-2.5 text-center transition active:scale-95 ${
+                    pickerTarget.currentStatus === "H" &&
+                    !pickerTarget.currentMealCash
+                      ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
+                      : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
                   }`}
                 >
-                  {pickerTarget.currentStatus === "H" ? (
-                    <Check className="h-3 w-3" />
-                  ) : (
-                    "H"
-                  )}
-                </span>
-                <span>Hadir</span>
-              </button>
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
+                    <span
+                      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1 text-[10px] leading-none font-extrabold ${
+                        pickerTarget.currentStatus === "H" &&
+                        !pickerTarget.currentMealCash
+                          ? "bg-white/20 text-white"
+                          : "bg-emerald-600 text-white"
+                      }`}
+                    >
+                      {pickerTarget.currentStatus === "H" &&
+                      !pickerTarget.currentMealCash ? (
+                        <Check className="h-3 w-3" />
+                      ) : (
+                        "H"
+                      )}
+                    </span>
+                    <span>Hadir</span>
+                  </div>
+                  <span
+                    className={`mt-1 text-[10px] leading-none font-medium ${
+                      pickerTarget.currentStatus === "H" &&
+                      !pickerTarget.currentMealCash
+                        ? "text-emerald-100"
+                        : "text-emerald-700/80"
+                    }`}
+                  >
+                    Ikut makan
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleSelectDayStatus("H", true)}
+                  className={`flex flex-col items-center justify-center rounded-xl border px-2 py-2.5 text-center transition active:scale-95 ${
+                    pickerTarget.currentStatus === "H" &&
+                    pickerTarget.currentMealCash
+                      ? "border-emerald-700 bg-emerald-700 text-white shadow-xs"
+                      : "border-emerald-300 bg-emerald-50/90 text-emerald-900 hover:bg-emerald-100"
+                  }`}
+                >
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
+                    <span
+                      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1 text-[10px] leading-none font-extrabold ${
+                        pickerTarget.currentStatus === "H" &&
+                        pickerTarget.currentMealCash
+                          ? "bg-white/20 text-white"
+                          : "bg-emerald-700 text-white"
+                      }`}
+                    >
+                      {pickerTarget.currentStatus === "H" &&
+                      pickerTarget.currentMealCash ? (
+                        <Check className="h-3 w-3" />
+                      ) : (
+                        "H+"
+                      )}
+                    </span>
+                    <span>Uang Makan</span>
+                  </div>
+                  <span
+                    className={`tabular-nums mt-1 text-[10px] leading-none font-semibold ${
+                      pickerTarget.currentStatus === "H" &&
+                      pickerTarget.currentMealCash
+                        ? "text-emerald-100"
+                        : "text-emerald-700"
+                    }`}
+                  >
+                    +{formatRupiah(rules.uangMakanHarian)}
+                  </span>
+                </button>
+              </div>
 
               <button
                 type="button"
-                onClick={() => void handleSelectDayStatus("I")}
-                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-extrabold transition active:scale-95 ${
+                onClick={() => void handleSelectDayStatus("I", false)}
+                className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-extrabold transition active:scale-95 ${
                   pickerTarget.day === "mon"
                     ? pickerTarget.currentStatus === "I"
                       ? "border-rose-600 bg-rose-600 text-white shadow-xs"
@@ -478,19 +579,24 @@ export function AttendanceTab({
                   )}
                 </span>
                 <span>Izin</span>
+                {pickerTarget.day === "mon" ? (
+                  <span
+                    className={`text-[10px] font-semibold ${
+                      pickerTarget.currentStatus === "I"
+                        ? "text-rose-100"
+                        : "text-rose-600"
+                    }`}
+                  >
+                    (Bonus hangus Rp 0)
+                  </span>
+                ) : null}
               </button>
             </div>
-
-            {pickerTarget.day === "mon" ? (
-              <p className="mt-2 text-center text-[10px] font-semibold text-rose-600">
-                Izin Senin otomatis menghanguskan bonus (Rp 0)
-              </p>
-            ) : null}
 
             {pickerTarget.currentStatus !== "" ? (
               <button
                 type="button"
-                onClick={() => void handleSelectDayStatus("")}
+                onClick={() => void handleSelectDayStatus("", false)}
                 className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg bg-slate-100 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-200 hover:text-slate-900"
               >
                 <RotateCcw className="h-3 w-3" />

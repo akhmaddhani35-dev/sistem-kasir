@@ -1,6 +1,6 @@
 {
-  "name": "GajiHRD - Absensi & Gaji Mingguan",
-  "short_name": "GajiHRD",
+  "name": "CEO Najwa - Absensi & Gaji Mingguan",
+  "short_name": "CEO Najwa",
   "description": "Aplikasi absensi dan perhitungan gaji mingguan HRD real-time siap export PNG WhatsApp.",
   "start_url": "/",
   "display": "standalone",

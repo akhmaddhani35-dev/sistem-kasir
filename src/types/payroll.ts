@@ -6,15 +6,18 @@ export type DayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
 
 export type WeeklyAttendance = Record<DayKey, DayAttendanceValue>;
 
+export type WeeklyMealCash = Record<DayKey, boolean>;
+
 export interface PayrollRules {
   bensinFull: number;
   potonganBensin: number;
+  uangMakanHarian: number;
   updatedAt?: string;
 }
 
 export type RulesSnapshot = Pick<
   PayrollRules,
-  "bensinFull" | "potonganBensin"
+  "bensinFull" | "potonganBensin" | "uangMakanHarian"
 >;
 
 export interface Employee {
@@ -47,6 +50,7 @@ export interface CurrentWeek {
   startDate: string;
   endDate: string;
   attendance: Record<string, WeeklyAttendance>;
+  mealCash: Record<string, WeeklyMealCash>;
   updatedAt?: string;
 }
 
@@ -71,6 +75,8 @@ export interface PayrollCalculation {
   potonganPokok: number;
   bensin: number;
   potonganBensinTotal: number;
+  totalUangMakanHari: number;
+  uangMakan: number;
   bonus: number;
   potonganBonusTotal: number;
   bonusStatus: BonusStatus;
@@ -86,6 +92,7 @@ export interface PayrollRecordSnapshot {
   bankName?: string;
   accountNumber?: string;
   attendance: WeeklyAttendance;
+  mealCash?: WeeklyMealCash;
   totalHadir: number;
   totalIzin: number;
   totalBelumDicatat?: number;
@@ -97,6 +104,8 @@ export interface PayrollRecordSnapshot {
   bonusDeduction?: number;
   gajiPokokBersih: number;
   bensin: number;
+  totalUangMakanHari?: number;
+  uangMakan?: number;
   bonus: number;
   bonusStatus: BonusStatus;
   totalTerima: number;

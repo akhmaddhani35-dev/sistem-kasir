@@ -1,6 +1,6 @@
-# Panduan Setup & Deploy — GajiHRD
+# Panduan Setup & Deploy — CEO Najwa
 
-Aplikasi **GajiHRD (Absensi & Gaji Mingguan)** siap dijalankan lokal maupun di-deploy ke Vercel dalam 3 langkah singkat:
+Aplikasi **CEO Najwa (Absensi & Gaji Mingguan)** siap dijalankan lokal maupun di-deploy ke Vercel dalam 3 langkah singkat:
 
 ---
 

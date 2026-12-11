@@ -81,9 +81,14 @@ export function ReportTab({
 
   const records = useMemo(() => {
     return employees.map((emp) =>
-      buildPayrollRecord(emp, currentWeek.attendance[emp.id], rules),
+      buildPayrollRecord(
+        emp,
+        currentWeek.attendance[emp.id],
+        rules,
+        currentWeek.mealCash[emp.id],
+      ),
     );
-  }, [employees, currentWeek.attendance, rules]);
+  }, [employees, currentWeek.attendance, currentWeek.mealCash, rules]);
 
   const grandTotal = useMemo(
     () => records.reduce((sum, rec) => sum + rec.totalTerima, 0),
@@ -267,6 +272,11 @@ export function ReportTab({
                               Bonus Hangus
                             </span>
                           ) : null}
+                          {(rec.uangMakan ?? 0) > 0 ? (
+                            <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                              Makan +{formatRupiah(rec.uangMakan ?? 0)}
+                            </span>
+                          ) : null}
                         </div>
                       </div>
                     </div>
@@ -366,23 +376,36 @@ export function ReportTab({
               <div className="grid grid-cols-6 gap-1.5">
                 {WORK_DAYS.map(({ key, short }) => {
                   const status = selectedRecord.attendance[key];
+                  const isMealCashDay =
+                    status === "H" && Boolean(selectedRecord.mealCash?.[key]);
                   const isSeninIzin = key === "mon" && status === "I";
                   const style =
                     status === ""
                       ? "border-dashed border-slate-300 bg-slate-50 text-slate-400"
-                      : status === "H"
-                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                        : isSeninIzin
-                          ? "border-rose-200 bg-rose-50 text-rose-700"
-                          : "border-amber-200 bg-amber-50 text-amber-700";
+                      : isMealCashDay
+                        ? "border-emerald-400 bg-emerald-100/80 text-emerald-800"
+                        : status === "H"
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : isSeninIzin
+                            ? "border-rose-200 bg-rose-50 text-rose-700"
+                            : "border-amber-200 bg-amber-50 text-amber-700";
                   return (
                     <div
                       key={key}
-                      className={`rounded-xl border py-2 text-center ${style}`}
+                      className={`flex h-[58px] flex-col items-center justify-between rounded-xl border py-1.5 text-center ${style}`}
                     >
-                      <div className="text-[10px] font-semibold">{short}</div>
-                      <div className="text-sm font-extrabold">
-                        {status || "–"}
+                      <div className="text-[10px] leading-none font-semibold">
+                        {short}
+                      </div>
+                      <div className="text-sm leading-none font-extrabold">
+                        {isMealCashDay ? "H+" : status || "–"}
+                      </div>
+                      <div className="flex h-[12px] items-center justify-center">
+                        {isMealCashDay ? (
+                          <span className="rounded bg-emerald-600 px-1 py-[1px] text-[8px] leading-none font-bold text-white">
+                            +Rp
+                          </span>
+                        ) : null}
                       </div>
                     </div>
                   );
@@ -433,6 +456,24 @@ export function ReportTab({
                 <span className="text-slate-500">Uang Bensin</span>
                 <span className="tabular-nums font-semibold text-slate-900">
                   {formatRupiah(selectedRecord.bensin)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-2.5">
+                <span className="text-slate-500">
+                  {(selectedRecord.totalUangMakanHari ?? 0) > 0
+                    ? `Uang Makan (${selectedRecord.totalUangMakanHari}h tidak makan)`
+                    : "Uang Makan (Ikut makan)"}
+                </span>
+                <span
+                  className={`tabular-nums font-semibold ${
+                    (selectedRecord.uangMakan ?? 0) > 0
+                      ? "text-emerald-700"
+                      : "text-slate-400"
+                  }`}
+                >
+                  {(selectedRecord.uangMakan ?? 0) > 0
+                    ? `+${formatRupiah(selectedRecord.uangMakan ?? 0)}`
+                    : "Rp 0"}
                 </span>
               </div>
               <div className="flex items-center justify-between py-2.5">

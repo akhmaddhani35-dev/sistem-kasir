@@ -8,6 +8,7 @@ import type {
   PayrollRules,
   RulesSnapshot,
   WeeklyAttendance,
+  WeeklyMealCash,
 } from "@/types/payroll";
 
 export const WORK_DAYS: ReadonlyArray<{
@@ -26,6 +27,7 @@ export const WORK_DAYS: ReadonlyArray<{
 export const DEFAULT_PAYROLL_RULES: RulesSnapshot = {
   bensinFull: 30000,
   potonganBensin: 5000,
+  uangMakanHarian: 12500,
 };
 
 export const DEFAULT_EMPLOYEE_BONUS = {
@@ -59,6 +61,17 @@ export function createDefaultAttendance(): WeeklyAttendance {
   };
 }
 
+export function createDefaultMealCash(): WeeklyMealCash {
+  return {
+    mon: false,
+    tue: false,
+    wed: false,
+    thu: false,
+    fri: false,
+    sat: false,
+  };
+}
+
 export function normalizeAttendance(
   raw?: Partial<Record<DayKey, unknown>> | null,
 ): WeeklyAttendance {
@@ -72,6 +85,19 @@ export function normalizeAttendance(
     } else {
       result[key] = "";
     }
+  }
+  return result;
+}
+
+export function normalizeMealCash(
+  raw?: Partial<Record<DayKey, unknown>> | null,
+  attendance?: WeeklyAttendance,
+): WeeklyMealCash {
+  const result = createDefaultMealCash();
+  if (!raw) return result;
+  for (const { key } of WORK_DAYS) {
+    const isHadir = attendance ? attendance[key] === "H" : true;
+    result[key] = isHadir && raw[key] === true;
   }
   return result;
 }
@@ -96,9 +122,14 @@ export function calculateEmployeePayroll(
     "weeklySalary" | "dailyDeduction" | "bonusFull" | "bonusDeduction"
   >,
   attendance: WeeklyAttendance,
-  rules: Pick<PayrollRules, "bensinFull" | "potonganBensin">,
+  rules: Pick<
+    PayrollRules,
+    "bensinFull" | "potonganBensin" | "uangMakanHarian"
+  >,
+  mealCash?: Partial<Record<DayKey, unknown>> | null,
 ): PayrollCalculation {
   const normalized = normalizeAttendance(attendance);
+  const normalizedMealCash = normalizeMealCash(mealCash, normalized);
 
   const weeklySalary = toNonNegativeNumber(employee.weeklySalary);
   const dailyDeduction = toNonNegativeNumber(employee.dailyDeduction);
@@ -106,12 +137,17 @@ export function calculateEmployeePayroll(
   const bonusDeduction = toNonNegativeNumber(employee.bonusDeduction);
   const bensinFull = toNonNegativeNumber(rules.bensinFull);
   const potonganBensin = toNonNegativeNumber(rules.potonganBensin);
+  const uangMakanHarian = toNonNegativeNumber(rules.uangMakanHarian);
 
   let totalHadir = 0;
   let totalIzin = 0;
+  let totalUangMakanHari = 0;
   for (const { key } of WORK_DAYS) {
     if (normalized[key] === "H") {
       totalHadir += 1;
+      if (normalizedMealCash[key]) {
+        totalUangMakanHari += 1;
+      }
     } else if (normalized[key] === "I") {
       totalIzin += 1;
     }
@@ -136,6 +172,8 @@ export function calculateEmployeePayroll(
       potonganPokok: 0,
       bensin: 0,
       potonganBensinTotal: 0,
+      totalUangMakanHari: 0,
+      uangMakan: 0,
       bonus: 0,
       potonganBonusTotal: 0,
       bonusStatus: isSeninIzin ? "forfeited" : "pending",
@@ -152,6 +190,7 @@ export function calculateEmployeePayroll(
     weeklySalary - totalTidakHadir * dailyDeduction,
   );
   const bensin = Math.max(0, bensinFull - totalTidakHadir * potonganBensin);
+  const uangMakan = totalUangMakanHari * uangMakanHarian;
 
   let bonus = 0;
   let bonusStatus: BonusStatus = "full";
@@ -180,7 +219,7 @@ export function calculateEmployeePayroll(
   const potonganBonusTotal = Math.max(0, bonusFull - bonus);
   const totalPotongan =
     potonganPokok + potonganBensinTotal + potonganBonusTotal;
-  const totalTerima = gajiPokokBersih + bensin + bonus;
+  const totalTerima = gajiPokokBersih + bensin + uangMakan + bonus;
 
   return {
     totalHadir,
@@ -196,6 +235,8 @@ export function calculateEmployeePayroll(
     potonganPokok,
     bensin,
     potonganBensinTotal,
+    totalUangMakanHari,
+    uangMakan,
     bonus,
     potonganBonusTotal,
     bonusStatus,
@@ -209,9 +250,16 @@ export function buildPayrollRecord(
   employee: Employee,
   attendance: WeeklyAttendance | undefined,
   rules: RulesSnapshot,
+  mealCash?: WeeklyMealCash | undefined,
 ): PayrollRecordSnapshot {
   const normalized = normalizeAttendance(attendance);
-  const calc = calculateEmployeePayroll(employee, normalized, rules);
+  const normalizedMealCash = normalizeMealCash(mealCash, normalized);
+  const calc = calculateEmployeePayroll(
+    employee,
+    normalized,
+    rules,
+    normalizedMealCash,
+  );
   return {
     employeeId: employee.id,
     name: employee.name,
@@ -219,6 +267,7 @@ export function buildPayrollRecord(
     ...(employee.bankName ? { bankName: employee.bankName } : {}),
     ...(employee.accountNumber ? { accountNumber: employee.accountNumber } : {}),
     attendance: normalized,
+    mealCash: normalizedMealCash,
     totalHadir: calc.totalHadir,
     totalIzin: calc.totalIzin,
     totalBelumDicatat: calc.totalBelumDicatat,
@@ -230,6 +279,8 @@ export function buildPayrollRecord(
     bonusDeduction: calc.bonusDeduction,
     gajiPokokBersih: calc.gajiPokokBersih,
     bensin: calc.bensin,
+    totalUangMakanHari: calc.totalUangMakanHari,
+    uangMakan: calc.uangMakan,
     bonus: calc.bonus,
     bonusStatus: calc.bonusStatus,
     totalTerima: calc.totalTerima,
@@ -394,15 +445,19 @@ export function buildWhatsAppSummaryText(
         ? `   ${[rec.bankName, rec.accountNumber].filter(Boolean).join(" • ")}`
         : "   (Tunai / Belum ada rekening)";
     const recorded = rec.totalHadir + rec.totalIzin > 0;
+    const mealNote =
+      (rec.uangMakan ?? 0) > 0
+        ? ` • Uang makan ${rec.totalUangMakanHari ?? 0}h (+${formatRupiah(rec.uangMakan ?? 0)})`
+        : "";
     const statusLine = !recorded
       ? "   Belum ada absensi"
       : rec.isSeninIzin
-        ? `   Hadir ${rec.totalHadir}/6 • Bonus Hangus (Izin Senin)`
+        ? `   Hadir ${rec.totalHadir}/6 • Bonus Hangus (Izin Senin)${mealNote}`
         : rec.totalIzin > 0
-          ? `   Hadir ${rec.totalHadir}/6 • Izin ${rec.totalIzin} hari`
+          ? `   Hadir ${rec.totalHadir}/6 • Izin ${rec.totalIzin} hari${mealNote}`
           : rec.totalHadir === 6
-            ? `   Hadir 6/6 • Full`
-            : `   Hadir ${rec.totalHadir}/6`;
+            ? `   Hadir 6/6 • Full${mealNote}`
+            : `   Hadir ${rec.totalHadir}/6${mealNote}`;
 
     lines.push(
       `${index + 1}. *${rec.name}* — *${formatRupiah(rec.totalTerima)}*`,

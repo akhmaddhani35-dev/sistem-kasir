@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GajiHRD — Absensi & Gaji Mingguan",
+  title: "CEO Najwa — Absensi & Gaji Mingguan",
   description:
     "Aplikasi absensi dan perhitungan gaji mingguan HRD real-time dengan Firebase Firestore dan export laporan PNG siap WhatsApp.",
   manifest: "/manifest.json",
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "GajiHRD",
+    title: "CEO Najwa",
   },
 };
 

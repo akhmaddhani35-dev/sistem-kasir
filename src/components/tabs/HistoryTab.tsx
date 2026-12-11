@@ -53,6 +53,7 @@ export function HistoryTab({
   const [rulesForm, setRulesForm] = useState<RulesSnapshot>({
     bensinFull: rules.bensinFull,
     potonganBensin: rules.potonganBensin,
+    uangMakanHarian: rules.uangMakanHarian,
   });
   const [savingRules, setSavingRules] = useState(false);
 
@@ -66,6 +67,7 @@ export function HistoryTab({
     setRulesForm({
       bensinFull: rules.bensinFull,
       potonganBensin: rules.potonganBensin,
+      uangMakanHarian: rules.uangMakanHarian,
     });
     setRulesSheetOpen(true);
   };
@@ -124,12 +126,12 @@ export function HistoryTab({
 
   return (
     <div className="space-y-5">
-      {/* Bagian 1: Aturan Global Bensin */}
+      {/* Bagian 1: Aturan Global Bensin & Uang Makan */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900">
-              Aturan Global Bensin
+              Aturan Global Bensin &amp; Uang Makan
             </h2>
             <p className="mt-0.5 text-[11px] text-slate-500">
               Berlaku sama untuk semua karyawan (bonus diatur per karyawan di
@@ -163,6 +165,20 @@ export function HistoryTab({
             </div>
             <div className="tabular-nums mt-0.5 text-sm font-extrabold text-amber-700">
               -{formatRupiah(rules.potonganBensin)}
+            </div>
+          </div>
+
+          <div className="col-span-2 flex items-center justify-between rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-2.5">
+            <div>
+              <div className="text-[10px] font-semibold text-emerald-900">
+                Pengganti Uang Makan / Hari
+              </div>
+              <div className="text-[10px] text-emerald-700/90">
+                Jika karyawan Hadir dan memilih tidak makan di tempat
+              </div>
+            </div>
+            <div className="tabular-nums text-sm font-extrabold text-emerald-700">
+              +{formatRupiah(rules.uangMakanHarian)}
             </div>
           </div>
         </div>
@@ -261,13 +277,13 @@ export function HistoryTab({
         />
       ) : null}
 
-      {/* Bottom Sheet Edit Aturan Global Bensin */}
+      {/* Bottom Sheet Edit Aturan Global Bensin & Uang Makan */}
       <BottomSheet
         open={rulesSheetOpen}
         onClose={() => {
           if (!savingRules) setRulesSheetOpen(false);
         }}
-        title="Ubah Aturan Global Bensin"
+        title="Ubah Aturan Bensin & Uang Makan"
         subtitle="Perubahan langsung diterapkan ke minggu aktif. Bonus & potongan bonus diatur per karyawan di tab Karyawan."
       >
         <form onSubmit={handleSaveRules} className="space-y-3.5">
@@ -317,6 +333,33 @@ export function HistoryTab({
             </div>
           </div>
 
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">
+              Pengganti Uang Makan per Hari (Rp)
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-xs font-bold text-slate-400">
+                Rp
+              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={formatNumberDots(rulesForm.uangMakanHarian)}
+                onChange={(e) =>
+                  setRulesForm((prev) => ({
+                    ...prev,
+                    uangMakanHarian: parseDigits(e.target.value),
+                  }))
+                }
+                className="tabular-nums w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-10 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+              />
+            </div>
+            <p className="mt-1 text-[11px] text-slate-500">
+              Diberikan pada hari Hadir jika karyawan meminta tidak makan di
+              tempat.
+            </p>
+          </div>
+
           <button
             type="submit"
             disabled={savingRules}
@@ -328,7 +371,7 @@ export function HistoryTab({
                 <span>Menyimpan Aturan...</span>
               </>
             ) : (
-              <span>Simpan Aturan Bensin</span>
+              <span>Simpan Aturan Global</span>
             )}
           </button>
         </form>
@@ -364,10 +407,11 @@ export function HistoryTab({
                 {formatRupiah(selectedHistory.grandTotal)}
               </div>
               <div className="mt-2 border-t border-slate-800 pt-2 text-[11px] text-slate-300">
-                Aturan bensin saat itu:{" "}
+                Aturan saat itu: Bensin{" "}
                 {formatRupiah(selectedHistory.rulesSnapshot.bensinFull)} (-
                 {formatRupiah(selectedHistory.rulesSnapshot.potonganBensin)}
-                /izin) • Bonus sesuai masing-masing karyawan
+                /izin) • Uang Makan{" "}
+                {formatRupiah(selectedHistory.rulesSnapshot.uangMakanHarian)}/hr
               </div>
             </div>
 
@@ -416,6 +460,14 @@ export function HistoryTab({
                       <span>Pokok {formatRupiah(rec.gajiPokokBersih)}</span>
                       <span>•</span>
                       <span>Bensin {formatRupiah(rec.bensin)}</span>
+                      {(rec.uangMakan ?? 0) > 0 ? (
+                        <>
+                          <span>•</span>
+                          <span className="font-semibold text-emerald-700">
+                            Makan +{formatRupiah(rec.uangMakan ?? 0)}
+                          </span>
+                        </>
+                      ) : null}
                       <span>•</span>
                       <span
                         className={

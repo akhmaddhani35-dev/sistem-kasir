@@ -13,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { BottomSheet } from "@/components/BottomSheet";
+import { IndonesianCalendar } from "@/components/IndonesianCalendar";
 import { Toast } from "@/components/Toast";
 import { AttendanceTab } from "@/components/tabs/AttendanceTab";
 import { EmployeesTab } from "@/components/tabs/EmployeesTab";
@@ -28,6 +29,7 @@ import {
   formatRupiah,
   getCurrentWorkWeekRange,
   normalizeAttendance,
+  normalizeMealCash,
   WORK_DAYS,
 } from "@/lib/payroll";
 import {
@@ -76,6 +78,7 @@ const INITIAL_WEEK_PLACEHOLDER: CurrentWeek = {
   startDate: "",
   endDate: "",
   attendance: {},
+  mealCash: {},
 };
 
 export function AppShell() {
@@ -102,6 +105,7 @@ export function AppShell() {
   const [periodSheetOpen, setPeriodSheetOpen] = useState(false);
   const [periodStart, setPeriodStart] = useState("");
   const [periodEnd, setPeriodEnd] = useState("");
+  const [calendarResetKey, setCalendarResetKey] = useState(0);
   const [savingPeriod, setSavingPeriod] = useState(false);
   const [clearingAttendance, setClearingAttendance] = useState(false);
 
@@ -134,6 +138,7 @@ export function AppShell() {
         setCurrentWeek({
           ...localRange,
           attendance: {},
+          mealCash: {},
         });
       });
       return () => {
@@ -263,6 +268,7 @@ export function AppShell() {
         setCurrentWeek((prev) => ({
           ...prev,
           attendance: {},
+          mealCash: {},
         }));
       }
       setPeriodSheetOpen(false);
@@ -278,6 +284,7 @@ export function AppShell() {
     employeeId: string,
     day: DayKey,
     nextStatus: DayAttendanceValue,
+    takeMealCash = false,
   ) => {
     const employee = employees.find((item) => item.id === employeeId);
     const dayFull =
@@ -285,11 +292,26 @@ export function AppShell() {
     const previousAttendance = normalizeAttendance(
       currentWeek.attendance[employeeId],
     );
-    if (previousAttendance[day] === nextStatus) return;
+    const previousMealCash = normalizeMealCash(
+      currentWeek.mealCash[employeeId],
+      previousAttendance,
+    );
+    const nextMealFlag = nextStatus === "H" && takeMealCash;
+
+    if (
+      previousAttendance[day] === nextStatus &&
+      previousMealCash[day] === nextMealFlag
+    ) {
+      return;
+    }
 
     const nextAttendance = {
       ...previousAttendance,
       [day]: nextStatus,
+    };
+    const nextMealCash = {
+      ...previousMealCash,
+      [day]: nextMealFlag,
     };
 
     // Optimistic UI update
@@ -299,6 +321,10 @@ export function AppShell() {
         ...prev.attendance,
         [employeeId]: nextAttendance,
       },
+      mealCash: {
+        ...prev.mealCash,
+        [employeeId]: nextMealCash,
+      },
     }));
 
     const empName = employee?.name ?? "Karyawan";
@@ -307,8 +333,13 @@ export function AppShell() {
         `Izin Senin (${empName}): Bonus mingguan hangus Rp 0`,
         "warning",
       );
+    } else if (nextStatus === "H" && nextMealFlag) {
+      showToast(
+        `${empName} (${dayFull}): Hadir + Uang Makan (+${formatRupiah(rules.uangMakanHarian)})`,
+        "success",
+      );
     } else if (nextStatus === "H") {
-      showToast(`${empName} (${dayFull}): Hadir`, "success");
+      showToast(`${empName} (${dayFull}): Hadir (Ikut makan)`, "success");
     } else if (nextStatus === "I") {
       showToast(`${empName} (${dayFull}): Izin`, "info");
     } else {
@@ -318,7 +349,7 @@ export function AppShell() {
     if (!isFirebaseConfigured) return;
 
     try {
-      await saveEmployeeAttendance(employeeId, nextAttendance);
+      await saveEmployeeAttendance(employeeId, nextAttendance, nextMealCash);
     } catch {
       // Revert optimistic update on failure
       setCurrentWeek((prev) => ({
@@ -326,6 +357,10 @@ export function AppShell() {
         attendance: {
           ...prev.attendance,
           [employeeId]: previousAttendance,
+        },
+        mealCash: {
+          ...prev.mealCash,
+          [employeeId]: previousMealCash,
         },
       }));
       showToast("Gagal menyimpan perubahan absensi ke Firebase.", "error");
@@ -393,9 +428,9 @@ export function AppShell() {
   const handleUpdateRules = async (nextRules: RulesSnapshot) => {
     try {
       await updatePayrollRules(nextRules);
-      showToast("Aturan global bensin diperbarui", "success");
+      showToast("Aturan global bensin & uang makan diperbarui", "success");
     } catch {
-      showToast("Gagal menyimpan aturan bensin.", "error");
+      showToast("Gagal menyimpan aturan global.", "error");
       throw new Error("updatePayrollRules failed");
     }
   };
@@ -413,24 +448,6 @@ export function AppShell() {
     }
   };
 
-  const syncDotClass =
-    syncStatus === "synced"
-      ? "bg-emerald-500 ring-emerald-200"
-      : syncStatus === "connecting"
-        ? "animate-pulse bg-amber-400 ring-amber-200"
-        : syncStatus === "unconfigured"
-          ? "bg-amber-500 ring-amber-200"
-          : "bg-rose-500 ring-rose-200";
-
-  const syncLabel =
-    syncStatus === "synced"
-      ? "Tersinkron Firebase"
-      : syncStatus === "connecting"
-        ? "Menghubungkan..."
-        : syncStatus === "unconfigured"
-          ? "Env belum diisi"
-          : "Koneksi bermasalah";
-
   return (
     <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col border-x border-slate-200 bg-slate-50 pb-24 shadow-xl">
       {/* Toast Notification */}
@@ -439,24 +456,13 @@ export function AppShell() {
       {/* Sticky Top App Bar */}
       <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-md">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F172A] text-emerald-400 shadow-xs">
               <CalendarCheck className="h-4 w-4" />
             </div>
-            <div>
-              <h1 className="text-sm leading-tight font-extrabold tracking-tight text-slate-900">
-                GajiHRD
-              </h1>
-              <div className="flex items-center gap-1.5">
-                <span
-                  className={`inline-block h-2 w-2 rounded-full ring-2 ${syncDotClass}`}
-                  title={syncLabel}
-                />
-                <span className="text-[10px] font-medium text-slate-500">
-                  {syncLabel}
-                </span>
-              </div>
-            </div>
+            <h1 className="text-[15px] leading-tight font-extrabold tracking-tight text-slate-900">
+              CEO Najwa
+            </h1>
           </div>
 
           <button
@@ -606,47 +612,31 @@ export function AppShell() {
         </div>
       </nav>
 
-      {/* Bottom Sheet Ubah Periode Minggu Aktif */}
+      {/* Bottom Sheet Ubah Periode Minggu Aktif (Kalender Bahasa Indonesia) */}
       <BottomSheet
         open={periodSheetOpen}
         onClose={() => {
           if (!savingPeriod) setPeriodSheetOpen(false);
         }}
         title="Ubah Periode Minggu Aktif"
-        subtitle="Atur tanggal Senin–Sabtu yang sedang berjalan."
+        subtitle="Pilih rentang tanggal Senin–Sabtu pada kalender."
       >
-        <form onSubmit={handleSavePeriod} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                Tanggal Mulai (Senin)
-              </label>
-              <input
-                type="date"
-                required
-                value={periodStart}
-                onChange={(e) => setPeriodStart(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                Tanggal Selesai (Sabtu)
-              </label>
-              <input
-                type="date"
-                required
-                value={periodEnd}
-                onChange={(e) => setPeriodEnd(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
-              />
-            </div>
-          </div>
+        <form onSubmit={handleSavePeriod} className="space-y-3.5">
+          {periodSheetOpen ? (
+            <IndonesianCalendar
+              key={calendarResetKey}
+              startDate={periodStart}
+              endDate={periodEnd}
+              onChangeRange={(nextStart, nextEnd) => {
+                setPeriodStart(nextStart);
+                setPeriodEnd(nextEnd);
+              }}
+            />
+          ) : null}
 
           {periodStart && periodEnd ? (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-              Label periode:{" "}
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+              <span>Periode terpilih</span>
               <strong className="text-slate-900">
                 {formatPeriodLabel(periodStart, periodEnd)}
               </strong>
@@ -659,6 +649,7 @@ export function AppShell() {
               const range = getCurrentWorkWeekRange();
               setPeriodStart(range.startDate);
               setPeriodEnd(range.endDate);
+              setCalendarResetKey((k) => k + 1);
             }}
             className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
           >

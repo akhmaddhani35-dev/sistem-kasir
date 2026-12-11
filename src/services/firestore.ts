@@ -21,10 +21,12 @@ import { db } from "@/lib/firebase";
 import {
   buildPayrollRecord,
   createDefaultAttendance,
+  createDefaultMealCash,
   DEFAULT_EMPLOYEE_BONUS,
   DEFAULT_PAYROLL_RULES,
   getCurrentWorkWeekRange,
   normalizeAttendance,
+  normalizeMealCash,
   shiftWeekRange,
 } from "@/lib/payroll";
 import type {
@@ -36,6 +38,7 @@ import type {
   PayrollRules,
   RulesSnapshot,
   WeeklyAttendance,
+  WeeklyMealCash,
 } from "@/types/payroll";
 
 const SETTINGS_COLLECTION = "settings";
@@ -83,6 +86,7 @@ export async function ensureInitialDocuments(): Promise<void> {
       startDate: initialRange.startDate,
       endDate: initialRange.endDate,
       attendance: {},
+      mealCash: {},
       updatedAt: serverTimestamp(),
     });
   }
@@ -111,6 +115,10 @@ export function subscribePayrollRules(
           typeof data.potonganBensin === "number"
             ? data.potonganBensin
             : DEFAULT_PAYROLL_RULES.potonganBensin,
+        uangMakanHarian:
+          typeof data.uangMakanHarian === "number"
+            ? data.uangMakanHarian
+            : DEFAULT_PAYROLL_RULES.uangMakanHarian,
         updatedAt: timestampToIso(data.updatedAt),
       });
     },
@@ -191,6 +199,7 @@ export function subscribeCurrentWeek(
         onData({
           ...fallback,
           attendance: {},
+          mealCash: {},
         });
         return;
       }
@@ -200,9 +209,19 @@ export function subscribeCurrentWeek(
         data.attendance && typeof data.attendance === "object"
           ? (data.attendance as Record<string, Record<string, unknown>>)
           : {};
+      const rawMealCash =
+        data.mealCash && typeof data.mealCash === "object"
+          ? (data.mealCash as Record<string, Record<string, unknown>>)
+          : {};
+
       const attendance: Record<string, WeeklyAttendance> = {};
       for (const [empId, days] of Object.entries(rawAttendance)) {
         attendance[empId] = normalizeAttendance(days);
+      }
+
+      const mealCash: Record<string, WeeklyMealCash> = {};
+      for (const [empId, days] of Object.entries(rawMealCash)) {
+        mealCash[empId] = normalizeMealCash(days, attendance[empId]);
       }
 
       onData({
@@ -219,6 +238,7 @@ export function subscribeCurrentWeek(
             ? data.endDate
             : fallback.endDate,
         attendance,
+        mealCash,
         updatedAt: timestampToIso(data.updatedAt),
       });
     },
@@ -264,6 +284,10 @@ export function subscribePayrollHistory(
               typeof rawRules.potonganBensin === "number"
                 ? rawRules.potonganBensin
                 : DEFAULT_PAYROLL_RULES.potonganBensin,
+            uangMakanHarian:
+              typeof rawRules.uangMakanHarian === "number"
+                ? rawRules.uangMakanHarian
+                : DEFAULT_PAYROLL_RULES.uangMakanHarian,
           },
           totalEmployees:
             typeof data.totalEmployees === "number"
@@ -271,10 +295,20 @@ export function subscribePayrollHistory(
               : rawRecords.length,
           grandTotal:
             typeof data.grandTotal === "number" ? data.grandTotal : 0,
-          records: rawRecords.map((rec) => ({
-            ...rec,
-            attendance: normalizeAttendance(rec.attendance),
-          })),
+          records: rawRecords.map((rec) => {
+            const normalizedAtt = normalizeAttendance(rec.attendance);
+            return {
+              ...rec,
+              attendance: normalizedAtt,
+              mealCash: normalizeMealCash(rec.mealCash, normalizedAtt),
+              totalUangMakanHari:
+                typeof rec.totalUangMakanHari === "number"
+                  ? rec.totalUangMakanHari
+                  : 0,
+              uangMakan:
+                typeof rec.uangMakan === "number" ? rec.uangMakan : 0,
+            };
+          }),
         };
       });
       onData(entries);
@@ -291,6 +325,7 @@ export async function updatePayrollRules(rules: RulesSnapshot): Promise<void> {
     {
       bensinFull: Math.max(0, Math.round(rules.bensinFull)),
       potonganBensin: Math.max(0, Math.round(rules.potonganBensin)),
+      uangMakanHarian: Math.max(0, Math.round(rules.uangMakanHarian)),
       bonusFull: deleteField(),
       potonganBonus: deleteField(),
       updatedAt: serverTimestamp(),
@@ -351,6 +386,9 @@ export async function deleteEmployee(employeeId: string): Promise<void> {
       attendance: {
         [employeeId]: deleteField(),
       },
+      mealCash: {
+        [employeeId]: deleteField(),
+      },
       updatedAt: serverTimestamp(),
     },
     { merge: true },
@@ -361,14 +399,20 @@ export async function deleteEmployee(employeeId: string): Promise<void> {
 export async function saveEmployeeAttendance(
   employeeId: string,
   attendance: WeeklyAttendance,
+  mealCash: WeeklyMealCash,
 ): Promise<void> {
   const firestore = requireDb();
   const weekRef = doc(firestore, CURRENT_WEEK_COLLECTION, ACTIVE_WEEK_DOC_ID);
+  const normalizedAtt = normalizeAttendance(attendance);
+  const normalizedMeal = normalizeMealCash(mealCash, normalizedAtt);
   await setDoc(
     weekRef,
     {
       attendance: {
-        [employeeId]: normalizeAttendance(attendance),
+        [employeeId]: normalizedAtt,
+      },
+      mealCash: {
+        [employeeId]: normalizedMeal,
       },
       updatedAt: serverTimestamp(),
     },
@@ -402,6 +446,7 @@ export async function clearCurrentWeekAttendance(): Promise<void> {
     weekRef,
     {
       attendance: {},
+      mealCash: {},
       updatedAt: serverTimestamp(),
     },
     { merge: true },
@@ -417,7 +462,12 @@ export async function closeWeekAndStartNew(params: {
   const { currentWeek, employees, rules } = params;
 
   const records = employees.map((emp) =>
-    buildPayrollRecord(emp, currentWeek.attendance[emp.id], rules),
+    buildPayrollRecord(
+      emp,
+      currentWeek.attendance[emp.id],
+      rules,
+      currentWeek.mealCash[emp.id],
+    ),
   );
   const grandTotal = records.reduce((sum, item) => sum + item.totalTerima, 0);
 
@@ -427,8 +477,10 @@ export async function closeWeekAndStartNew(params: {
     7,
   );
   const resetAttendance: Record<string, WeeklyAttendance> = {};
+  const resetMealCash: Record<string, WeeklyMealCash> = {};
   for (const emp of employees) {
     resetAttendance[emp.id] = createDefaultAttendance();
+    resetMealCash[emp.id] = createDefaultMealCash();
   }
 
   const batch = writeBatch(firestore);
@@ -441,6 +493,7 @@ export async function closeWeekAndStartNew(params: {
     rulesSnapshot: {
       bensinFull: rules.bensinFull,
       potonganBensin: rules.potonganBensin,
+      uangMakanHarian: rules.uangMakanHarian,
     },
     totalEmployees: records.length,
     grandTotal,
@@ -453,6 +506,7 @@ export async function closeWeekAndStartNew(params: {
     startDate: nextRange.startDate,
     endDate: nextRange.endDate,
     attendance: resetAttendance,
+    mealCash: resetMealCash,
     updatedAt: serverTimestamp(),
   });
 

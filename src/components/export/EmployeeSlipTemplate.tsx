@@ -80,7 +80,7 @@ export const EmployeeSlipTemplate = forwardRef<
               color: "#34D399",
             }}
           >
-            GajiHRD • Slip Gaji Mingguan
+            CEO Najwa • Slip Gaji Mingguan
           </div>
           <div
             style={{
@@ -143,6 +143,8 @@ export const EmployeeSlipTemplate = forwardRef<
           >
             {WORK_DAYS.map(({ key, short }) => {
               const status = record.attendance[key];
+              const isMealCash =
+                status === "H" && Boolean(record.mealCash?.[key]);
               const isSeninIzin = key === "mon" && status === "I";
               return (
                 <div
@@ -155,20 +157,24 @@ export const EmployeeSlipTemplate = forwardRef<
                       status === ""
                         ? "1px dashed #CBD5E1"
                         : `1px solid ${
-                            status === "H"
-                              ? "#A7F3D0"
-                              : isSeninIzin
-                                ? "#FECDD3"
-                                : "#FDE68A"
+                            isMealCash
+                              ? "#34D399"
+                              : status === "H"
+                                ? "#A7F3D0"
+                                : isSeninIzin
+                                  ? "#FECDD3"
+                                  : "#FDE68A"
                           }`,
                     backgroundColor:
                       status === ""
                         ? "#F8FAFC"
-                        : status === "H"
-                          ? "#ECFDF5"
-                          : isSeninIzin
-                            ? "#FFF1F2"
-                            : "#FFFBEB",
+                        : isMealCash
+                          ? "#D1FAE5"
+                          : status === "H"
+                            ? "#ECFDF5"
+                            : isSeninIzin
+                              ? "#FFF1F2"
+                              : "#FFFBEB",
                     color:
                       status === ""
                         ? "#94A3B8"
@@ -182,8 +188,26 @@ export const EmployeeSlipTemplate = forwardRef<
                   <div style={{ fontSize: "10px", fontWeight: 600 }}>
                     {short}
                   </div>
-                  <div style={{ fontSize: "14px", fontWeight: 800 }}>
-                    {status || "–"}
+                  <div
+                    style={{
+                      fontSize: "14px",
+                      fontWeight: 800,
+                      lineHeight: 1.2,
+                      marginTop: "2px",
+                    }}
+                  >
+                    {isMealCash ? "H+" : status || "–"}
+                  </div>
+                  <div
+                    style={{
+                      height: "11px",
+                      fontSize: "8px",
+                      fontWeight: 700,
+                      color: "#047857",
+                      lineHeight: "11px",
+                    }}
+                  >
+                    {isMealCash ? "+Rp" : ""}
                   </div>
                 </div>
               );
@@ -273,6 +297,31 @@ export const EmployeeSlipTemplate = forwardRef<
             </span>
             <span style={{ fontWeight: 600 }}>
               {formatRupiah(record.bensin)}
+            </span>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              padding: "8px 0",
+              borderBottom: "1px dashed #E2E8F0",
+            }}
+          >
+            <span style={{ color: "#475569" }}>
+              {(record.totalUangMakanHari ?? 0) > 0
+                ? `Uang Makan (${record.totalUangMakanHari} × ${formatRupiah(rules.uangMakanHarian)})`
+                : "Uang Makan (Ikut makan di tempat)"}
+            </span>
+            <span
+              style={{
+                fontWeight: 600,
+                color: (record.uangMakan ?? 0) > 0 ? "#059669" : "#94A3B8",
+              }}
+            >
+              {(record.uangMakan ?? 0) > 0
+                ? `+${formatRupiah(record.uangMakan ?? 0)}`
+                : "Rp 0"}
             </span>
           </div>
 

@@ -72,7 +72,7 @@ export const BossReportTemplate = forwardRef<
                 marginBottom: "4px",
               }}
             >
-              GajiHRD • Laporan Transfer Mingguan
+              CEO Najwa • Laporan Transfer Mingguan
             </div>
             <div
               style={{
@@ -151,10 +151,10 @@ export const BossReportTemplate = forwardRef<
             >
               <th
                 style={{
-                  padding: "10px 8px",
+                  padding: "10px 6px",
                   borderBottom: "1px solid #CBD5E1",
                   fontWeight: 700,
-                  width: "32px",
+                  width: "28px",
                   textAlign: "center",
                 }}
               >
@@ -162,20 +162,20 @@ export const BossReportTemplate = forwardRef<
               </th>
               <th
                 style={{
-                  padding: "10px 10px",
+                  padding: "10px 8px",
                   borderBottom: "1px solid #CBD5E1",
                   fontWeight: 700,
-                  width: "180px",
+                  width: "154px",
                 }}
               >
                 Nama &amp; Rekening
               </th>
               <th
                 style={{
-                  padding: "10px 8px",
+                  padding: "10px 6px",
                   borderBottom: "1px solid #CBD5E1",
                   fontWeight: 700,
-                  width: "162px",
+                  width: "156px",
                   textAlign: "center",
                 }}
               >
@@ -183,44 +183,55 @@ export const BossReportTemplate = forwardRef<
               </th>
               <th
                 style={{
-                  padding: "10px 8px",
+                  padding: "10px 6px",
                   borderBottom: "1px solid #CBD5E1",
                   fontWeight: 700,
                   textAlign: "right",
-                  width: "92px",
+                  width: "82px",
                 }}
               >
-                Pokok Bersih
+                Pokok
               </th>
               <th
                 style={{
-                  padding: "10px 8px",
+                  padding: "10px 6px",
                   borderBottom: "1px solid #CBD5E1",
                   fontWeight: 700,
                   textAlign: "right",
-                  width: "76px",
+                  width: "68px",
                 }}
               >
                 Bensin
               </th>
               <th
                 style={{
-                  padding: "10px 8px",
+                  padding: "10px 6px",
                   borderBottom: "1px solid #CBD5E1",
                   fontWeight: 700,
                   textAlign: "right",
-                  width: "84px",
+                  width: "72px",
+                }}
+              >
+                Makan
+              </th>
+              <th
+                style={{
+                  padding: "10px 6px",
+                  borderBottom: "1px solid #CBD5E1",
+                  fontWeight: 700,
+                  textAlign: "right",
+                  width: "74px",
                 }}
               >
                 Bonus
               </th>
               <th
                 style={{
-                  padding: "10px 10px",
+                  padding: "10px 8px",
                   borderBottom: "1px solid #CBD5E1",
                   fontWeight: 700,
                   textAlign: "right",
-                  width: "100px",
+                  width: "90px",
                 }}
               >
                 Total Transfer
@@ -303,24 +314,30 @@ export const BossReportTemplate = forwardRef<
                     >
                       {WORK_DAYS.map(({ key, short }) => {
                         const status = rec.attendance[key];
+                        const isMealCash =
+                          status === "H" && Boolean(rec.mealCash?.[key]);
                         const isSeninIzin = key === "mon" && status === "I";
                         const bg =
                           status === ""
                             ? "#F8FAFC"
-                            : status === "H"
-                              ? "#ECFDF5"
-                              : isSeninIzin
-                                ? "#FFF1F2"
-                                : "#FFFBEB";
+                            : isMealCash
+                              ? "#D1FAE5"
+                              : status === "H"
+                                ? "#ECFDF5"
+                                : isSeninIzin
+                                  ? "#FFF1F2"
+                                  : "#FFFBEB";
                         const borderStyle =
                           status === ""
                             ? "1px dashed #CBD5E1"
                             : `1px solid ${
-                                status === "H"
-                                  ? "#A7F3D0"
-                                  : isSeninIzin
-                                    ? "#FECDD3"
-                                    : "#FDE68A"
+                                isMealCash
+                                  ? "#34D399"
+                                  : status === "H"
+                                    ? "#A7F3D0"
+                                    : isSeninIzin
+                                      ? "#FECDD3"
+                                      : "#FDE68A"
                               }`;
                         const color =
                           status === ""
@@ -348,7 +365,7 @@ export const BossReportTemplate = forwardRef<
                               {short.slice(0, 2)}
                             </div>
                             <div style={{ fontSize: "10px", fontWeight: 800 }}>
-                              {status || "–"}
+                              {isMealCash ? "H+" : status || "–"}
                             </div>
                           </div>
                         );
@@ -382,7 +399,7 @@ export const BossReportTemplate = forwardRef<
                   </td>
                   <td
                     style={{
-                      padding: "10px 8px",
+                      padding: "10px 6px",
                       borderBottom: "1px solid #E2E8F0",
                       textAlign: "right",
                       fontVariantNumeric: "tabular-nums",
@@ -397,6 +414,39 @@ export const BossReportTemplate = forwardRef<
                     }}
                   >
                     {formatRupiah(rec.bensin)}
+                  </td>
+                  <td
+                    style={{
+                      padding: "10px 6px",
+                      borderBottom: "1px solid #E2E8F0",
+                      textAlign: "right",
+                      fontVariantNumeric: "tabular-nums",
+                      verticalAlign: "middle",
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontWeight: 700,
+                        color:
+                          (rec.uangMakan ?? 0) > 0 ? "#059669" : "#94A3B8",
+                      }}
+                    >
+                      {(rec.uangMakan ?? 0) > 0
+                        ? formatRupiah(rec.uangMakan ?? 0)
+                        : "–"}
+                    </div>
+                    {(rec.totalUangMakanHari ?? 0) > 0 ? (
+                      <div
+                        style={{
+                          fontSize: "9px",
+                          fontWeight: 600,
+                          color: "#047857",
+                          marginTop: "1px",
+                        }}
+                      >
+                        {rec.totalUangMakanHari} hari
+                      </div>
+                    ) : null}
                   </td>
                   <td
                     style={{
@@ -492,7 +542,7 @@ export const BossReportTemplate = forwardRef<
           <tfoot>
             <tr style={{ backgroundColor: "#0F172A", color: "#FFFFFF" }}>
               <td
-                colSpan={6}
+                colSpan={7}
                 style={{
                   padding: "12px 12px",
                   fontWeight: 800,
@@ -534,16 +584,15 @@ export const BossReportTemplate = forwardRef<
           }}
         >
           <div>
-            <strong>Aturan Berlaku:</strong> Bensin Full{" "}
-            {formatRupiah(rules.bensinFull)} (-
-            {formatRupiah(rules.potonganBensin)}/izin) • Bonus sesuai tiap
-            karyawan •{" "}
+            <strong>Aturan:</strong> Bensin {formatRupiah(rules.bensinFull)} (-
+            {formatRupiah(rules.potonganBensin)}/izin) • Uang Makan{" "}
+            {formatRupiah(rules.uangMakanHarian)}/hr •{" "}
             <span style={{ color: "#E11D48", fontWeight: 700 }}>
-              Izin Senin = Bonus Hangus (Rp 0)
+              Izin Senin = Bonus Hangus
             </span>
           </div>
           <div style={{ color: "#64748B", fontWeight: 600 }}>
-            H = Hadir • I = Izin • – = Belum dicatat
+            H = Hadir • H+ = Uang Makan • I = Izin
           </div>
         </div>
       </div>
