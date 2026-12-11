@@ -35,6 +35,8 @@ interface EmployeeFormState {
   position: string;
   weeklySalary: number;
   dailyDeduction: number;
+  bensinFull: number;
+  bensinDeduction: number;
   bonusFull: number;
   bonusDeduction: number;
   bankName: string;
@@ -46,6 +48,8 @@ const EMPTY_FORM: EmployeeFormState = {
   position: "",
   weeklySalary: 250000,
   dailyDeduction: 40000,
+  bensinFull: 30000,
+  bensinDeduction: 5000,
   bonusFull: 50000,
   bonusDeduction: 10000,
   bankName: "",
@@ -82,6 +86,8 @@ export function EmployeesTab({
       position: emp.position ?? "",
       weeklySalary: emp.weeklySalary,
       dailyDeduction: emp.dailyDeduction,
+      bensinFull: emp.bensinFull,
+      bensinDeduction: emp.bensinDeduction,
       bonusFull: emp.bonusFull,
       bonusDeduction: emp.bonusDeduction,
       bankName: emp.bankName ?? "",
@@ -116,10 +122,14 @@ export function EmployeesTab({
     if (
       form.weeklySalary < 0 ||
       form.dailyDeduction < 0 ||
+      form.bensinFull < 0 ||
+      form.bensinDeduction < 0 ||
       form.bonusFull < 0 ||
       form.bonusDeduction < 0
     ) {
-      setFormError("Nominal gaji, bonus, dan potongan tidak boleh negatif.");
+      setFormError(
+        "Nominal gaji, bensin, bonus, dan potongan tidak boleh negatif.",
+      );
       return;
     }
 
@@ -128,6 +138,8 @@ export function EmployeesTab({
       position: form.position.trim() || undefined,
       weeklySalary: form.weeklySalary,
       dailyDeduction: form.dailyDeduction,
+      bensinFull: form.bensinFull,
+      bensinDeduction: form.bensinDeduction,
       bonusFull: form.bonusFull,
       bonusDeduction: form.bonusDeduction,
       bankName: form.bankName.trim() || undefined,
@@ -269,6 +281,22 @@ export function EmployeesTab({
                     </div>
                     <div className="tabular-nums mt-0.5 text-sm font-extrabold text-amber-700">
                       -{formatRupiah(emp.dailyDeduction)}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 px-3 py-2">
+                    <div className="text-[10px] font-medium text-slate-500">
+                      Bensin Full / Minggu
+                    </div>
+                    <div className="tabular-nums mt-0.5 text-sm font-extrabold text-slate-900">
+                      {formatRupiah(emp.bensinFull)}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-amber-50/70 px-3 py-2">
+                    <div className="text-[10px] font-medium text-amber-800">
+                      Pot. Bensin / Izin
+                    </div>
+                    <div className="tabular-nums mt-0.5 text-sm font-extrabold text-amber-700">
+                      -{formatRupiah(emp.bensinDeduction)}
                     </div>
                   </div>
                   <div className="rounded-xl bg-emerald-50/70 px-3 py-2">
@@ -426,6 +454,54 @@ export function EmployeesTab({
                 }
                 className="tabular-nums w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-10 text-sm font-bold text-slate-900 outline-none transition focus:border-slate-900"
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Bensin Full (Rp)
+              </label>
+              <div className="relative">
+                <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-bold text-slate-400">
+                  Rp
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={formatNumberDots(form.bensinFull)}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      bensinFull: parseDigits(e.target.value),
+                    }))
+                  }
+                  className="tabular-nums w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3 pl-9 text-sm font-bold text-slate-900 outline-none transition focus:border-slate-900"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Pot. Bensin / Izin
+              </label>
+              <div className="relative">
+                <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-bold text-slate-400">
+                  Rp
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={formatNumberDots(form.bensinDeduction)}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      bensinDeduction: parseDigits(e.target.value),
+                    }))
+                  }
+                  className="tabular-nums w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3 pl-9 text-sm font-bold text-slate-900 outline-none transition focus:border-slate-900"
+                />
+              </div>
             </div>
           </div>
 

@@ -22,6 +22,7 @@ import {
   buildPayrollRecord,
   createDefaultAttendance,
   createDefaultMealCash,
+  DEFAULT_EMPLOYEE_BENSIN,
   DEFAULT_EMPLOYEE_BONUS,
   DEFAULT_PAYROLL_RULES,
   getCurrentWorkWeekRange,
@@ -107,14 +108,6 @@ export function subscribePayrollRules(
       }
       const data = snapshot.data();
       onData({
-        bensinFull:
-          typeof data.bensinFull === "number"
-            ? data.bensinFull
-            : DEFAULT_PAYROLL_RULES.bensinFull,
-        potonganBensin:
-          typeof data.potonganBensin === "number"
-            ? data.potonganBensin
-            : DEFAULT_PAYROLL_RULES.potonganBensin,
         uangMakanHarian:
           typeof data.uangMakanHarian === "number"
             ? data.uangMakanHarian
@@ -148,6 +141,15 @@ export function subscribeEmployees(
             typeof data.weeklySalary === "number" ? data.weeklySalary : 0,
           dailyDeduction:
             typeof data.dailyDeduction === "number" ? data.dailyDeduction : 0,
+          bensinFull:
+            typeof data.bensinFull === "number" && data.bensinFull >= 0
+              ? data.bensinFull
+              : DEFAULT_EMPLOYEE_BENSIN.bensinFull,
+          bensinDeduction:
+            typeof data.bensinDeduction === "number" &&
+            data.bensinDeduction >= 0
+              ? data.bensinDeduction
+              : DEFAULT_EMPLOYEE_BENSIN.bensinDeduction,
           bonusFull:
             typeof data.bonusFull === "number" && data.bonusFull >= 0
               ? data.bonusFull
@@ -276,14 +278,6 @@ export function subscribePayrollHistory(
           endDate: typeof data.endDate === "string" ? data.endDate : "",
           savedAt: timestampToIso(data.savedAt) ?? new Date().toISOString(),
           rulesSnapshot: {
-            bensinFull:
-              typeof rawRules.bensinFull === "number"
-                ? rawRules.bensinFull
-                : DEFAULT_PAYROLL_RULES.bensinFull,
-            potonganBensin:
-              typeof rawRules.potonganBensin === "number"
-                ? rawRules.potonganBensin
-                : DEFAULT_PAYROLL_RULES.potonganBensin,
             uangMakanHarian:
               typeof rawRules.uangMakanHarian === "number"
                 ? rawRules.uangMakanHarian
@@ -323,9 +317,9 @@ export async function updatePayrollRules(rules: RulesSnapshot): Promise<void> {
   await setDoc(
     rulesRef,
     {
-      bensinFull: Math.max(0, Math.round(rules.bensinFull)),
-      potonganBensin: Math.max(0, Math.round(rules.potonganBensin)),
       uangMakanHarian: Math.max(0, Math.round(rules.uangMakanHarian)),
+      bensinFull: deleteField(),
+      potonganBensin: deleteField(),
       bonusFull: deleteField(),
       potonganBonus: deleteField(),
       updatedAt: serverTimestamp(),
@@ -341,6 +335,8 @@ export async function createEmployee(input: EmployeeInput): Promise<string> {
     position: input.position?.trim() || "",
     weeklySalary: Math.max(0, Math.round(input.weeklySalary)),
     dailyDeduction: Math.max(0, Math.round(input.dailyDeduction)),
+    bensinFull: Math.max(0, Math.round(input.bensinFull)),
+    bensinDeduction: Math.max(0, Math.round(input.bensinDeduction)),
     bonusFull: Math.max(0, Math.round(input.bonusFull)),
     bonusDeduction: Math.max(0, Math.round(input.bonusDeduction)),
     bankName: input.bankName?.trim() || "",
@@ -366,6 +362,8 @@ export async function updateEmployee(
     position: input.position?.trim() || "",
     weeklySalary: Math.max(0, Math.round(input.weeklySalary)),
     dailyDeduction: Math.max(0, Math.round(input.dailyDeduction)),
+    bensinFull: Math.max(0, Math.round(input.bensinFull)),
+    bensinDeduction: Math.max(0, Math.round(input.bensinDeduction)),
     bonusFull: Math.max(0, Math.round(input.bonusFull)),
     bonusDeduction: Math.max(0, Math.round(input.bonusDeduction)),
     customBonusFull: deleteField(),
@@ -491,8 +489,6 @@ export async function closeWeekAndStartNew(params: {
     endDate: currentWeek.endDate,
     savedAt: serverTimestamp(),
     rulesSnapshot: {
-      bensinFull: rules.bensinFull,
-      potonganBensin: rules.potonganBensin,
       uangMakanHarian: rules.uangMakanHarian,
     },
     totalEmployees: records.length,

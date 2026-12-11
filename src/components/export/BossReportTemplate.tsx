@@ -407,7 +407,8 @@ export const BossReportTemplate = forwardRef<
                       color:
                         rec.totalHadir === 0
                           ? "#94A3B8"
-                          : rec.totalIzin > 0 && rec.bensin < rules.bensinFull
+                          : rec.totalIzin > 0 &&
+                              rec.bensin < (rec.bensinFull ?? rec.bensin)
                             ? "#B45309"
                             : "#0F172A",
                       fontWeight: 600,
@@ -584,9 +585,9 @@ export const BossReportTemplate = forwardRef<
           }}
         >
           <div>
-            <strong>Aturan:</strong> Bensin {formatRupiah(rules.bensinFull)} (-
-            {formatRupiah(rules.potonganBensin)}/izin) • Uang Makan{" "}
-            {formatRupiah(rules.uangMakanHarian)}/hr •{" "}
+            <strong>Aturan:</strong> Uang Makan{" "}
+            {formatRupiah(rules.uangMakanHarian)}/hr • Gaji, bensin &amp; bonus
+            sesuai tiap karyawan •{" "}
             <span style={{ color: "#E11D48", fontWeight: 700 }}>
               Izin Senin = Bonus Hangus
             </span>

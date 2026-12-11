@@ -25,9 +25,12 @@ export const WORK_DAYS: ReadonlyArray<{
 ];
 
 export const DEFAULT_PAYROLL_RULES: RulesSnapshot = {
-  bensinFull: 30000,
-  potonganBensin: 5000,
   uangMakanHarian: 12500,
+};
+
+export const DEFAULT_EMPLOYEE_BENSIN = {
+  bensinFull: 30000,
+  bensinDeduction: 5000,
 };
 
 export const DEFAULT_EMPLOYEE_BONUS = {
@@ -119,13 +122,15 @@ function toNonNegativeNumber(value: unknown): number {
 export function calculateEmployeePayroll(
   employee: Pick<
     Employee,
-    "weeklySalary" | "dailyDeduction" | "bonusFull" | "bonusDeduction"
+    | "weeklySalary"
+    | "dailyDeduction"
+    | "bensinFull"
+    | "bensinDeduction"
+    | "bonusFull"
+    | "bonusDeduction"
   >,
   attendance: WeeklyAttendance,
-  rules: Pick<
-    PayrollRules,
-    "bensinFull" | "potonganBensin" | "uangMakanHarian"
-  >,
+  rules: Pick<PayrollRules, "uangMakanHarian">,
   mealCash?: Partial<Record<DayKey, unknown>> | null,
 ): PayrollCalculation {
   const normalized = normalizeAttendance(attendance);
@@ -133,10 +138,10 @@ export function calculateEmployeePayroll(
 
   const weeklySalary = toNonNegativeNumber(employee.weeklySalary);
   const dailyDeduction = toNonNegativeNumber(employee.dailyDeduction);
+  const bensinFull = toNonNegativeNumber(employee.bensinFull);
+  const bensinDeduction = toNonNegativeNumber(employee.bensinDeduction);
   const bonusFull = toNonNegativeNumber(employee.bonusFull);
   const bonusDeduction = toNonNegativeNumber(employee.bonusDeduction);
-  const bensinFull = toNonNegativeNumber(rules.bensinFull);
-  const potonganBensin = toNonNegativeNumber(rules.potonganBensin);
   const uangMakanHarian = toNonNegativeNumber(rules.uangMakanHarian);
 
   let totalHadir = 0;
@@ -166,6 +171,8 @@ export function calculateEmployeePayroll(
       isSeninIzin,
       weeklySalary,
       dailyDeduction,
+      bensinFull,
+      bensinDeduction,
       bonusFull,
       bonusDeduction,
       gajiPokokBersih: 0,
@@ -184,12 +191,13 @@ export function calculateEmployeePayroll(
   }
 
   const totalTidakHadir = WORK_DAYS.length - totalHadir;
+  const isSeninHadir = normalized.mon === "H";
 
   const gajiPokokBersih = Math.max(
     0,
     weeklySalary - totalTidakHadir * dailyDeduction,
   );
-  const bensin = Math.max(0, bensinFull - totalTidakHadir * potonganBensin);
+  const bensin = Math.max(0, bensinFull - totalTidakHadir * bensinDeduction);
   const uangMakan = totalUangMakanHari * uangMakanHarian;
 
   let bonus = 0;
@@ -204,14 +212,31 @@ export function calculateEmployeePayroll(
     bonus = bonusFull;
     bonusStatus = "full";
     bonusLabel = "Full";
-  } else if (totalIzin > 0) {
-    bonus = Math.max(0, bonusFull - totalTidakHadir * bonusDeduction);
-    bonusStatus = "reduced";
-    bonusLabel = "Terpotong";
   } else {
-    bonus = Math.max(0, bonusFull - totalTidakHadir * bonusDeduction);
-    bonusStatus = "progress";
-    bonusLabel = `Berjalan (${totalHadir}/6)`;
+    const baseBonus = Math.max(0, bonusFull - totalTidakHadir * bonusDeduction);
+    const earnedByHadir = Math.min(bonusFull, totalHadir * bonusDeduction);
+    const progressiveBonus = Math.max(baseBonus, earnedByHadir);
+    const maxAfterIzin = Math.max(0, bonusFull - totalIzin * bonusDeduction);
+    const minMondayFloor =
+      isSeninHadir && bonusFull > 0
+        ? Math.min(bonusFull, bonusDeduction > 0 ? bonusDeduction : bonusFull)
+        : 0;
+    const computedBonus =
+      bonusDeduction > 0
+        ? Math.min(progressiveBonus, Math.max(minMondayFloor, maxAfterIzin))
+        : bonusFull;
+    bonus = Math.max(0, Math.min(bonusFull, computedBonus));
+
+    if (totalIzin > 0) {
+      bonusStatus = "reduced";
+      bonusLabel = "Terpotong";
+    } else if (bonus >= bonusFull && bonusFull > 0) {
+      bonusStatus = "full";
+      bonusLabel = "Full";
+    } else {
+      bonusStatus = "progress";
+      bonusLabel = `Berjalan (${totalHadir}/6)`;
+    }
   }
 
   const potonganPokok = Math.max(0, weeklySalary - gajiPokokBersih);
@@ -229,6 +254,8 @@ export function calculateEmployeePayroll(
     isSeninIzin,
     weeklySalary,
     dailyDeduction,
+    bensinFull,
+    bensinDeduction,
     bonusFull,
     bonusDeduction,
     gajiPokokBersih,
@@ -275,6 +302,8 @@ export function buildPayrollRecord(
     isSeninIzin: calc.isSeninIzin,
     weeklySalary: calc.weeklySalary,
     dailyDeduction: calc.dailyDeduction,
+    bensinFull: calc.bensinFull,
+    bensinDeduction: calc.bensinDeduction,
     bonusFull: calc.bonusFull,
     bonusDeduction: calc.bonusDeduction,
     gajiPokokBersih: calc.gajiPokokBersih,

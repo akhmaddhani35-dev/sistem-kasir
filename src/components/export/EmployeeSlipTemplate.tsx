@@ -25,8 +25,10 @@ export const EmployeeSlipTemplate = forwardRef<
   const potonganPokok = hasAttendanceHadir
     ? Math.max(0, record.weeklySalary - record.gajiPokokBersih)
     : 0;
+  const effectiveBensinFull =
+    typeof record.bensinFull === "number" ? record.bensinFull : record.bensin;
   const potonganBensin = hasAttendanceHadir
-    ? Math.max(0, rules.bensinFull - record.bensin)
+    ? Math.max(0, effectiveBensinFull - record.bensin)
     : 0;
   const effectiveBonusFull =
     typeof record.bonusFull === "number" ? record.bonusFull : record.bonus;

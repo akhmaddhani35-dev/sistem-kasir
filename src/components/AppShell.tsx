@@ -428,9 +428,9 @@ export function AppShell() {
   const handleUpdateRules = async (nextRules: RulesSnapshot) => {
     try {
       await updatePayrollRules(nextRules);
-      showToast("Aturan global bensin & uang makan diperbarui", "success");
+      showToast("Aturan global uang makan diperbarui", "success");
     } catch {
-      showToast("Gagal menyimpan aturan global.", "error");
+      showToast("Gagal menyimpan aturan uang makan.", "error");
       throw new Error("updatePayrollRules failed");
     }
   };

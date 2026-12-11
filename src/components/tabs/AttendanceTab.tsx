@@ -375,7 +375,8 @@ export function AttendanceTab({
                         Bensin{" "}
                         <strong
                           className={
-                            calc.totalIzin > 0 && calc.bensin < rules.bensinFull
+                            calc.totalIzin > 0 &&
+                            calc.bensin < employee.bensinFull
                               ? "font-semibold text-amber-700"
                               : "font-semibold text-slate-800"
                           }
